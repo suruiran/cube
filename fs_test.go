@@ -1,6 +1,8 @@
 package cube
 
-import "testing"
+import (
+	"testing"
+)
 
 func TestWalkStream(t *testing.T) {
 	for item, err := range Must(FsScanStream(t.Context(), "./", &WalkOptions{
