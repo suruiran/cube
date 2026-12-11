@@ -59,8 +59,8 @@ func Page[T any](ctx context.Context, stmt *Stmt, rows *sql.Rows, page []T) ([]T
 
 type _PageFn[T any] func(ctx context.Context, stmt *Stmt, rows *sql.Rows, page []T) ([]T, bool, error)
 
-func firstinternal[T any](ctx context.Context, stmt *Stmt, page _PageFn[T], args ...any) (*T, error) {
-	rows, err := stmt.Rows(ctx, args...)
+func firstinternal[T any, A any](ctx context.Context, stmt *Stmt, page _PageFn[T], args A) (*T, error) {
+	rows, err := stmt.Rows(ctx, args)
 	if err != nil {
 		return nil, err
 	}
@@ -77,16 +77,16 @@ func firstinternal[T any](ctx context.Context, stmt *Stmt, page _PageFn[T], args
 	return &tmp[0], nil
 }
 
-func First[T any](ctx context.Context, stmt *Stmt, args ...any) (*T, error) {
-	return firstinternal(ctx, stmt, Page[T], args...)
+func First[T any, A any](ctx context.Context, stmt *Stmt, args A) (*T, error) {
+	return firstinternal(ctx, stmt, Page[T], args)
 }
 
-func allinternal[T any](ctx context.Context, stmt *Stmt, sizehint int, page _PageFn[T], args ...any) ([]T, error) {
+func allinternal[T any, A any](ctx context.Context, stmt *Stmt, sizehint int, page _PageFn[T], args A) ([]T, error) {
 	if sizehint < 1 {
 		return nil, fmt.Errorf("sqlx: sizehint must be greater than 0")
 	}
 
-	rows, err := stmt.Rows(ctx, args...)
+	rows, err := stmt.Rows(ctx, args)
 	if err != nil {
 		return nil, err
 	}
@@ -110,6 +110,6 @@ func allinternal[T any](ctx context.Context, stmt *Stmt, sizehint int, page _Pag
 	return lst[:cursor], nil
 }
 
-func All[T any](ctx context.Context, stmt *Stmt, sizehint int, args ...any) ([]T, error) {
-	return allinternal(ctx, stmt, sizehint, Page[T], args...)
+func All[T any, A any](ctx context.Context, stmt *Stmt, sizehint int, args A) ([]T, error) {
+	return allinternal(ctx, stmt, sizehint, Page[T], args)
 }

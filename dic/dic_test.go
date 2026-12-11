@@ -23,6 +23,14 @@ type G struct {
 	V int
 }
 
+type IJump interface {
+	Jump() error
+}
+
+func (g *G) Jump() error {
+	return nil
+}
+
 func TestDi(t *testing.T) {
 	container := dic.New[string]()
 
@@ -36,9 +44,9 @@ func TestDi(t *testing.T) {
 			dic.ValueWithToken("13", &G{V: 45}),
 			dic.ValueWithToken("14", &G{V: 56}),
 		}
-	}).Register(func(a *A, c *C) (*B, *D) {
+	}).Register(func(a *A, c *C) (*B, *D, IJump) {
 		fmt.Println("require *A, *C, provide *B *D")
-		return &B{}, &D{}
+		return &B{}, &D{}, &G{}
 	}).Register(func() *A {
 		fmt.Println("A")
 		return &A{}
@@ -55,6 +63,8 @@ func TestDi(t *testing.T) {
 		fmt.Println("F", f, g12, g13)
 	}).OnReady(func(d *D) {
 		fmt.Println("D Try In Exec")
+	}).OnReady(func(j IJump) {
+		fmt.Println("Jump")
 	}).
 		Run()
 

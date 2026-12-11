@@ -12,10 +12,10 @@ import (
 var errorInterfaceType = reflect.TypeFor[error]()
 
 type _DiFnc struct {
-	deps        []reflect.Type
-	fnc         reflect.Value
-	lastRvIsErr bool
-	done        bool
+	deps           []reflect.Type
+	fnc            reflect.Value
+	last_rv_is_err bool
+	done           bool
 }
 
 func (ele *_DiFnc) call(args []reflect.Value) (rvs []reflect.Value, ok bool) {
@@ -49,7 +49,7 @@ func New[T comparable]() *Container[T] {
 	}
 }
 
-func (dic *Container[T]) appendone(v reflect.Value) {
+func (dic *Container[T]) append_one(v reflect.Value) {
 	var vtype reflect.Type
 	var maytoken sql.Null[T]
 	if v.Type().Implements(tokenValueInterfaceType) {
@@ -82,11 +82,11 @@ func (dic *Container[T]) appendone(v reflect.Value) {
 func (dic *Container[T]) append(v reflect.Value) {
 	if v.Kind() == reflect.Slice && v.Type().Elem().Implements(tokenValueInterfaceType) {
 		for i := range v.Len() {
-			dic.appendone(v.Index(i))
+			dic.append_one(v.Index(i))
 		}
 		return
 	}
-	dic.appendone(v)
+	dic.append_one(v)
 }
 
 func (dic *Container[T]) get(k reflect.Type) (reflect.Value, bool) {
@@ -94,23 +94,23 @@ func (dic *Container[T]) get(k reflect.Type) (reflect.Value, bool) {
 	return v, ok
 }
 
-type errTokenNotFound struct {
+type _ErrTokenNotFound struct {
 	rtype reflect.Type
 	token any
 }
 
-func (e *errTokenNotFound) Error() string {
+func (e *_ErrTokenNotFound) Error() string {
 	return fmt.Sprintf("cube.dic: type `%s` token `%s` not found", e.rtype, e.token)
 }
 
-var _ error = (*errTokenNotFound)(nil)
+var _ error = (*_ErrTokenNotFound)(nil)
 
 func IsTokenNotFound(val any) bool {
 	e, ok := val.(error)
 	if !ok {
 		return false
 	}
-	var target *errTokenNotFound
+	var target *_ErrTokenNotFound
 	return errors.As(e, &target)
 }
 
@@ -121,7 +121,7 @@ func (dic *Container[T]) getbytoken(token T, k reflect.Type) (reflect.Value, boo
 	}
 	v, ok := tvm[token]
 	if !ok {
-		panic(&errTokenNotFound{token: token, rtype: k})
+		panic(&_ErrTokenNotFound{token: token, rtype: k})
 	}
 	return v, true
 }
@@ -138,8 +138,8 @@ func (dic *Container[T]) mkfnc(fnc any) *_DiFnc {
 	}
 
 	outnum := rv.Type().NumOut()
-	if outnum > 1 {
-		ele.lastRvIsErr = rv.Type().Out(outnum - 1).Implements(errorInterfaceType)
+	if outnum > 0 {
+		ele.last_rv_is_err = rv.Type().Out(outnum - 1).Implements(errorInterfaceType)
 	}
 	return ele
 }
@@ -181,17 +181,20 @@ func (dic *Container[T]) Get[V any](dest *V, token ...T) bool {
 	return true
 }
 
+// GetByToken resolves the dependency of type V matching token into dest.
+// Must be called at the start of the function before any side effects, as missing tokens
+// trigger an internal panic-retry that re-runs the entire function from the beginning.
 func (dic *Container[T]) GetByToken[V any](dest *V, token T) *Container[T] {
 	dt := reflect.TypeOf(dest).Elem()
 	val, ok := dic.getbytoken(token, dt)
 	if !ok {
-		panic(&errTokenNotFound{token: token, rtype: dt})
+		panic(&_ErrTokenNotFound{token: token, rtype: dt})
 	}
 	reflect.ValueOf(dest).Elem().Set(val)
 	return dic
 }
 
-func (dic *Container[T]) execAsync(ele *_DiFnc) bool {
+func (dic *Container[T]) exec_async(ele *_DiFnc) bool {
 	if ele.done {
 		return false
 	}
@@ -201,7 +204,7 @@ func (dic *Container[T]) execAsync(ele *_DiFnc) bool {
 		if !ok {
 			return false
 		}
-		if ele.lastRvIsErr {
+		if ele.last_rv_is_err {
 			lastrv := rvs[len(rvs)-1]
 			if lastv := lastrv.Interface(); lastv != nil {
 				panic(
@@ -218,9 +221,9 @@ func (dic *Container[T]) execAsync(ele *_DiFnc) bool {
 	return false
 }
 
-func (dic *Container[T]) execAllAsyncEles() {
+func (dic *Container[T]) exec_all_async_eles() {
 	for _, ele := range dic.asyncfuncs {
-		dic.execAsync(ele)
+		dic.exec_async(ele)
 	}
 }
 
@@ -264,7 +267,7 @@ func (dic *Container[T]) Run() {
 					continue
 				}
 
-				if ele.lastRvIsErr {
+				if ele.last_rv_is_err {
 					lastrv := rvs[len(rvs)-1]
 					if lastv := lastrv.Interface(); lastv != nil {
 						panic(fmt.Errorf("cube.dic: function `%s` returned error: %w", runtime.FuncForPC(ele.fnc.Pointer()).Name(), lastv.(error)))
@@ -291,10 +294,10 @@ func (dic *Container[T]) Run() {
 			}
 			panic(errors.New("cube.dic: cannot resolve dependencies"))
 		}
-		dic.execAllAsyncEles()
+		dic.exec_all_async_eles()
 	}
 
-	dic.execAllAsyncEles()
+	dic.exec_all_async_eles()
 
 	udi := slices.IndexFunc(dic.asyncfuncs, func(ele *_DiFnc) bool { return !ele.done })
 	if udi > -1 {

@@ -37,18 +37,15 @@ func (g *LazyStmtGroup) New(rawsql string) *LazyStmt {
 	return ele
 }
 
-func (g *LazyStmtGroup) InitAll(ctx context.Context, mapfn func(*LazyStmt) bool) error {
-	return initAllLazy(ctx, &g.lock, g.eles, mapfn)
+func (g *LazyStmtGroup) InitAll(ctx context.Context) error {
+	return initAllLazy(ctx, &g.lock, g.eles)
 }
 
-func initAllLazy(ctx context.Context, lock *sync.Mutex, lst []*LazyStmt, mapfn func(*LazyStmt) bool) error {
+func initAllLazy(ctx context.Context, lock *sync.Mutex, lst []*LazyStmt) error {
 	lock.Lock()
 	defer lock.Unlock()
 
 	for _, ele := range lst {
-		if mapfn != nil && !mapfn(ele) {
-			continue
-		}
 		if ele.err != nil {
 			ele.once = sync.Once{}
 		}
@@ -59,8 +56,8 @@ func initAllLazy(ctx context.Context, lock *sync.Mutex, lst []*LazyStmt, mapfn f
 	return nil
 }
 
-func InitAllLazyStmts(ctx context.Context, mapfn func(*LazyStmt) bool) error {
-	return initAllLazy(ctx, &allLazyStmtsLock, allLazyStmts, mapfn)
+func InitAllLazyStmts(ctx context.Context) error {
+	return initAllLazy(ctx, &allLazyStmtsLock, allLazyStmts)
 }
 
 func NewLazyStmt(rawsql string) *LazyStmt {

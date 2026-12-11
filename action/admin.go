@@ -238,14 +238,18 @@ func NewSameHostAdminChecker() IAdminChecker {
 }
 
 type _PasswdAdminChecker struct {
-	passwd string
-	get    func(req *http.Request) string
+	passwd    string
+	logbadpwd bool
+	get       func(req *http.Request) string
 }
 
 func (pac *_PasswdAdminChecker) Check(ctx context.Context, ip string, req *http.Request) error {
 	passwd := pac.get(req)
 	if subtle.ConstantTimeCompare([]byte(passwd), []byte(pac.passwd)) != 1 {
-		return fmt.Errorf("PasswdAdminChecker: reject passwd %s", passwd)
+		if pac.logbadpwd {
+			return fmt.Errorf("PasswdAdminChecker: reject passwd %s", passwd)
+		}
+		return fmt.Errorf("PasswdAdminChecker: bad passwd")
 	}
 	return nil
 }
@@ -259,9 +263,10 @@ func (*_PasswdAdminChecker) Do(ctx context.Context, cli *http.Client, req *http.
 
 var _ IAdminChecker = (*_PasswdAdminChecker)(nil)
 
-func NewPasswdAdminChecker(passwd string, get func(req *http.Request) string) IAdminChecker {
+func NewPasswdAdminChecker(passwd string, get func(req *http.Request) string, logbadpwd bool) IAdminChecker {
 	return &_PasswdAdminChecker{
-		passwd: passwd,
-		get:    get,
+		passwd:    passwd,
+		get:       get,
+		logbadpwd: logbadpwd,
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"iter"
 	"reflect"
 	"unsafe"
+
+	"github.com/suruiran/cube/rbc"
 )
 
 func streaminternal[T any](
@@ -61,6 +63,7 @@ func Stream[T any](ctx context.Context, stmt *Stmt, rows *sql.Rows) iter.Seq2[*T
 			shape.filltempunsafe(unsafe.Pointer(ptr), tmp)
 		},
 		func(shape *_ResultShape, tmp *[]any) *T {
+			rbc.MemClr(ptr)
 			return ptr
 		},
 	)
@@ -71,9 +74,9 @@ type MapOperator[T any, U any] struct {
 	op   func(ctx context.Context, t *T) (U, error)
 }
 
-func (m *MapOperator[T, U]) Iter(ctx context.Context, args ...any) iter.Seq2[U, error] {
+func (m *MapOperator[T, U]) Iter[A any](ctx context.Context, args A) iter.Seq2[U, error] {
 	return func(yield func(U, error) bool) {
-		rows, err := m.stmt.Rows(ctx, args...)
+		rows, err := m.stmt.Rows(ctx, args)
 		if err != nil {
 			var r U
 			yield(r, err)
@@ -112,8 +115,8 @@ type ReduceOperator[T any, U any] struct {
 	op   func(context.Context, U, *T) (U, error)
 }
 
-func (r *ReduceOperator[T, U]) Calc(ctx context.Context, result U, args ...any) (U, error) {
-	rows, err := r.stmt.Rows(ctx, args...)
+func (r *ReduceOperator[T, U]) Calc[A any](ctx context.Context, result U, args A) (U, error) {
+	rows, err := r.stmt.Rows(ctx, args)
 	if err != nil {
 		return result, err
 	}

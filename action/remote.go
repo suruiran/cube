@@ -1,6 +1,10 @@
 package action
 
-import "net/http"
+import (
+	"net"
+	"net/http"
+	"strings"
+)
 
 type IRemoteIPProvider interface {
 	Get(req *http.Request) string
@@ -11,12 +15,18 @@ type _HeaderRemoteIPProvider struct {
 }
 
 func (p *_HeaderRemoteIPProvider) Get(req *http.Request) string {
+	raw := req.RemoteAddr
 	for _, h := range p.headers {
-		if ip := req.Header.Get(h); ip != "" {
-			return ip
+		if ips := req.Header.Get(h); ips != "" {
+			first, _, _ := strings.Cut(ips, ",")
+			raw = strings.TrimSpace(first)
+			break
 		}
 	}
-	return req.RemoteAddr
+	if host, _, err := net.SplitHostPort(raw); err == nil {
+		return host
+	}
+	return raw
 }
 
 func NewHeadersRemoteIPProvider(headers ...string) IRemoteIPProvider {

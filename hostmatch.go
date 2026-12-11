@@ -6,7 +6,7 @@ import (
 )
 
 func IsHostMatch(host string, whitehosts iter.Seq[string]) bool {
-	if host == "" {
+	if host == "" || whitehosts == nil {
 		return false
 	}
 	host = strings.ToLower(host)

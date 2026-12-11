@@ -2,6 +2,7 @@ package sqlx
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"testing"
 )
@@ -23,8 +24,19 @@ func TestStmtPrepare(t *testing.T) {
 
 	ctx := WithDialect(t.Context(), &_FakeDialect{})
 
-	_, err := NewStmt(ctx, "SELECT * FROM table WHERE id = ${id}")
+	stmt, err := NewStmt(ctx, "SELECT * FROM table WHERE id = ${id}")
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	args := stmt.argspool.Get()
+
+	type Args struct {
+		Id int64 `args:"id"`
+	}
+
+	err = stmt._FillArgs(args, Args{Id: 344})
+	fmt.Println(err, args)
+	err = stmt._FillArgs(args, &Args{Id: 122})
+	fmt.Println(err, args)
 }

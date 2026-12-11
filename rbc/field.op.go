@@ -54,7 +54,15 @@ func (f *Field) Set(vv unsafe.Pointer, fv any) {
 		f.set(fuptr, fv)
 		return
 	}
+	f.set_via_reflect(fuptr, fv)
+}
+
+func (f *Field) set_via_reflect(fuptr unsafe.Pointer, fv any) {
 	on_std_reflect_call(f.Info.Type, _LogItemSet)
+	if fv == nil {
+		reflect.NewAt(f.Info.Type, fuptr).Elem().SetZero()
+		return
+	}
 	reflect.NewAt(f.Info.Type, fuptr).Elem().Set(reflect.ValueOf(fv))
 }
 
@@ -67,7 +75,6 @@ func (f *Field) SetWithAegis(ctx context.Context, vv unsafe.Pointer, fv any) err
 		f.set(fuptr, fv)
 		return nil
 	}
-	on_std_reflect_call(f.Info.Type, _LogItemSet)
-	reflect.NewAt(f.Info.Type, fuptr).Elem().Set(reflect.ValueOf(fv))
+	f.set_via_reflect(fuptr, fv)
 	return nil
 }

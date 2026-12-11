@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
-	"unsafe"
 
 	"github.com/suruiran/cube"
 )
@@ -61,7 +60,7 @@ type ActionGroup struct {
 	logger           *slog.Logger
 	module_prefix    string
 	apiactions       map[string]_ActItem
-	//TODO auto generate api documantation and typescript types.
+	//TODO auto generate api doc and typescript types.
 	//TODO a validate impl base on rbc
 	iotypes map[string]_IoTypes
 	optsfnc func(opts *ActionOptions) *ActionOptions
@@ -105,7 +104,7 @@ func (group *ActionGroup) nameof(act any) string {
 	fncname := cube.FuncName(act)
 	actname := strings.ToLower(strings.ReplaceAll(
 		strings.ReplaceAll(
-			strings.ToLower(strings.TrimPrefix(fncname, group.module_prefix)),
+			strings.TrimPrefix(fncname, group.module_prefix),
 			"\\", ".",
 		),
 		"/", ".",
@@ -184,7 +183,7 @@ func Api[Input any, Output IHttpOutput](
 			var input Input
 			var inputptr = &input
 			if isreq {
-				inputptr = (*Input)(unsafe.Pointer(req))
+				inputptr = any(req).(*Input)
 			} else {
 				if isbindable {
 					var bind = (any)(&input).(IBind)
@@ -204,8 +203,8 @@ func Api[Input any, Output IHttpOutput](
 			}
 
 			sc := out.Code()
-			maps.Copy(respw.Header(), out.Headers())
 			maps.Copy(respw.Header(), serializer.Header())
+			maps.Copy(respw.Header(), out.Headers())
 			respw.WriteHeader(sc)
 
 			rb, ok := out.BytesBody()

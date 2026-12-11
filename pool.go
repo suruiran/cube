@@ -1,15 +1,30 @@
 package cube
 
-import "sync"
+import (
+	"log/slog"
+	"reflect"
+	"sync"
+)
 
 type TypedPool[T any] struct {
 	pool  sync.Pool
-	reset func(T)
+	reset func(T) error
 }
 
-func NewTypedPoolWithReset[T any](constructor func() T, reset func(val T)) *TypedPool[T] {
-	if reset == nil {
-		reset = func(val T) {}
+func NewTypedPoolWithReset[T any](constructor func() T, reset func(val T) error) *TypedPool[T] {
+	t := reflect.TypeFor[T]()
+	switch t.Kind() {
+	case reflect.Pointer, reflect.Map, reflect.Slice:
+		{
+			break
+		}
+	default:
+		{
+			slog.Warn(
+				"cube.typedpool: non-pointer type causes heap allocation on Put; use a pointer type instead",
+				"type", t,
+			)
+		}
 	}
 	return &TypedPool[T]{
 		pool: sync.Pool{
@@ -30,6 +45,10 @@ func (tp *TypedPool[T]) Get() T {
 }
 
 func (tp *TypedPool[T]) Put(v T) {
-	tp.reset(v)
+	if tp.reset != nil {
+		if err := tp.reset(v); err != nil {
+			return
+		}
+	}
 	tp.pool.Put(v)
 }

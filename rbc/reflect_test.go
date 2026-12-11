@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"unsafe"
 )
@@ -248,7 +249,16 @@ func TestAnonymousRecursive(t *testing.T) {
 		*AAA
 	}
 
-	fmt.Println(InfoFor[AAA]())
+	func() {
+		defer func() {
+			rv := recover()
+			if err, ok := rv.(error); ok && strings.Contains(err.Error(), "is recursive") {
+				return
+			}
+			panic(rv)
+		}()
+		InfoFor[AAA]()
+	}()
 }
 
 func TestExportRecursive(t *testing.T) {

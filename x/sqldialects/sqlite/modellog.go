@@ -85,11 +85,11 @@ func initModelLogs(ctx context.Context) error {
 	); err != nil {
 		return err
 	}
-	return stmtgroup.InitAll(ctx, nil)
+	return stmtgroup.InitAll(ctx)
 }
 
 func (i *_Impl) queryAllModels(ctx context.Context) ([]_ModelLog, error) {
-	models, err := sqlx.All[_ModelLog](ctx, queryAllModelStmt.Must(), 100)
+	models, err := sqlx.All[_ModelLog, struct{}](ctx, queryAllModelStmt.Must(), 100, struct{}{})
 	if err != nil {
 		return nil, err
 	}
@@ -105,7 +105,7 @@ func (i *_Impl) queryAllModels(ctx context.Context) ([]_ModelLog, error) {
 	umodels.V = models
 
 	mapop := sqlx.NewMap(queryAllTableStmt.Must(), func(ctx context.Context, t *NameItem) (string, error) { return t.Name, nil })
-	for tblname, err := range mapop.Iter(ctx) {
+	for tblname, err := range mapop.Iter(ctx, struct{}{}) {
 		if err != nil {
 			return nil, err
 		}

@@ -2,7 +2,6 @@ package rbc
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"unsafe"
@@ -92,9 +91,9 @@ var (
 	typeinfocache _StaticCache
 )
 
-func InfoOf(t reflect.Type) *TypeInfo {
-	val, err := typeinfocache.GetOrCompute(t.String(), func() (any, error) {
-		ti := expand(t, reflect.ValueOf(AnchorOf(t)).Elem(), nil, nil)
+func infoof(t reflect.Type, visiting map[reflect.Type]struct{}) *TypeInfo {
+	val, err := typeinfocache.GetOrCompute(t, func() (any, error) {
+		ti := expand(t, reflect.ValueOf(AnchorOf(t)).Elem(), nil, nil, visiting)
 
 		lazyfgslock.Lock()
 		fg, ok := lazyfgs[t]
@@ -105,12 +104,13 @@ func InfoOf(t reflect.Type) *TypeInfo {
 		return ti, nil
 	})
 	if err != nil {
-		if errors.Is(err, errReEntered) {
-			panic(fmt.Sprintf("cube.rbc: type `%s` is recursive", t.String()))
-		}
 		panic(err)
 	}
 	return val.(*TypeInfo)
+}
+
+func InfoOf(t reflect.Type) *TypeInfo {
+	return infoof(t, nil)
 }
 
 func InfoFor[T any]() *TypeInfo {

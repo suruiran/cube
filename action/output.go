@@ -74,7 +74,10 @@ type PlainOutput struct {
 }
 
 func NewPlainTextOutput(txt []byte) *PlainOutput {
-	return &PlainOutput{Txt: txt}
+	return &PlainOutput{
+		Txt:  txt,
+		code: http.StatusOK,
+	}
 }
 
 func (p *PlainOutput) WithCode(code int) *PlainOutput {

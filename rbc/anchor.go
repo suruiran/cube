@@ -13,7 +13,7 @@ var (
 
 func AnchorOf(tv reflect.Type) any {
 	if tv.Kind() != reflect.Struct {
-		panic(fmt.Sprintf("Anchor: T must be a struct, got `%T`", tv))
+		panic(fmt.Sprintf("Anchor: T must be a struct, got `%v`", tv))
 	}
 	prev, ok := anchors.Load(tv)
 	if ok {

@@ -13,9 +13,9 @@ func npush[T any](eles []T, vs ...T) []T {
 	return append(c, vs...)
 }
 
-func expand(parenttype reflect.Type, vv reflect.Value, top *TypeInfo, indexes []int) *TypeInfo {
+func expand(parenttype reflect.Type, vv reflect.Value, top *TypeInfo, indexes []int, visiting map[reflect.Type]struct{}) *TypeInfo {
 	if vv.Kind() != reflect.Struct {
-		panic(fmt.Sprintf("sqlx.expand: T must be a struct, got `%T`", vv.Type()))
+		panic(fmt.Sprintf("rbc.expand: T must be a struct, got `%v`", vv.Type()))
 	}
 
 	registerBuiltins()
@@ -27,7 +27,7 @@ func expand(parenttype reflect.Type, vv reflect.Value, top *TypeInfo, indexes []
 	}
 
 	for fv := range vv.Type().Fields() {
-		if !fv.IsExported() {
+		if !fv.IsExported() || fv.Tag.Get("rbc") == "-" {
 			continue
 		}
 
@@ -53,22 +53,38 @@ func expand(parenttype reflect.Type, vv reflect.Value, top *TypeInfo, indexes []
 		ff.metakey = fmt.Sprintf("%p:%s", ff.parent, ff.Info.Name)
 
 		if fv.Anonymous {
+			nested := false
 			if fv.Type.Kind() == reflect.Struct {
 				fvv := vv.FieldByIndex(fv.Index)
-				expand(fvv.Type(), fvv, top, npush(loc_index))
-			} else {
-				subinfo := InfoOf(fv.Type.Elem())
-				for _, f := range subinfo.fields {
-					cf := new(Field)
-					*cf = *f
-					blink(cf, ff)
-					blink_with_aegis(top, cf, ff)
-					top.append(cf)
+				expand(fvv.Type(), fvv, top, npush(loc_index), visiting)
+				nested = true
+			} else if fv.Type.Kind() == reflect.Pointer {
+				if visiting == nil {
+					visiting = map[reflect.Type]struct{}{}
+				}
+				eletype := fv.Type.Elem()
+				if eletype.Kind() == reflect.Struct {
+					if _, cycle := visiting[eletype]; cycle {
+						panic(fmt.Errorf("cube.rbc: type `%v` is recursive", eletype))
+					}
+					visiting[eletype] = struct{}{}
+
+					subinfo := expand(eletype, reflect.ValueOf(AnchorOf(eletype)).Elem(), nil, nil, visiting)
+					for _, f := range subinfo.fields {
+						cf := new(Field)
+						*cf = *f
+						blink(cf, ff)
+						blink_with_aegis(top, cf, ff)
+						top.append(cf)
+					}
+					nested = true
 				}
 			}
-			ff.nested = true
-			top.nesteds = append(top.nesteds, ff)
-			continue
+			if nested {
+				ff.nested = true
+				top.nesteds = append(top.nesteds, ff)
+				continue
+			}
 		}
 		top.append(ff)
 	}

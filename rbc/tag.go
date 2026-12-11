@@ -81,7 +81,7 @@ func (ti *TypeInfo) inittag(tagname string) error {
 		}
 
 		if _, exist := mv[tag.Name]; exist {
-			return fmt.Errorf("sqlx: tag `%s` duplicated in type `%s`", tag.Name, ti.Type.Name())
+			return fmt.Errorf("rbc: tag `%s` duplicated in type `%s`", tag.Name, ti.Type.Name())
 		}
 
 		lst = append(lst, &FieldWithTag{

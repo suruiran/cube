@@ -23,6 +23,10 @@ func registeronetype[T any]() {
 	ptrcasts[typ] = func(vv unsafe.Pointer) any { return (*T)(vv) }
 	derefs[typ] = func(vv unsafe.Pointer) any { return *((*T)(vv)) }
 	sets[typ] = func(vv unsafe.Pointer, fv any) {
+		if fv == nil {
+			clear(unsafe.Slice((*T)(vv), 1))
+			return
+		}
 		*((*T)(vv)) = fv.(T)
 	}
 	memclrs[typ] = func(vv unsafe.Pointer) {

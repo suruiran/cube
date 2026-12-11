@@ -50,6 +50,10 @@ func (rw *OnceResponseWriter) WriteHeader(statusCode int) {
 	rw.ResponseWriter.WriteHeader(statusCode)
 }
 
+func (rw *OnceResponseWriter) Unwrap() http.ResponseWriter {
+	return rw.ResponseWriter
+}
+
 var _ http.ResponseWriter = (*OnceResponseWriter)(nil)
 
 func (group *ActionGroup) ToHandler(actiongetter func(req *http.Request) string) http.Handler {
@@ -57,7 +61,7 @@ func (group *ActionGroup) ToHandler(actiongetter func(req *http.Request) string)
 	cfg := group.cfg
 
 	if logger == nil || cfg == nil || group.sessionprovider == nil || group.remoteipprovider == nil {
-		panic(errors.New("action: nil component, logger/cfg/sessionprovider/remoteipprovider"))
+		panic(errors.New("action: nil components, logger/cfg/sessionprovider/remoteipprovider"))
 	}
 	actions := slices.Collect(maps.Keys(group.apiactions))
 	for idx, name := range actions {

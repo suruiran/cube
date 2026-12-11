@@ -19,7 +19,10 @@ func UnmarshalJSON(input []byte, dest any) error {
 
 var jsonBufPool = NewTypedPoolWithReset(
 	func() *bytes.Buffer { return bytes.NewBuffer(make([]byte, 0, 4096)) },
-	func(buf *bytes.Buffer) { buf.Reset() },
+	func(buf *bytes.Buffer) error {
+		buf.Reset()
+		return nil
+	},
 )
 
 func MarshalJSONIndent(v any) ([]byte, error) {
