@@ -38,21 +38,20 @@ type _FastResultCache struct {
 }
 
 var (
-	ParamsRegexp = regexp.MustCompile(`\$\{\s*[a-zA-Z_]+[a-zA-Z_0-9]*\s*\}`)
+	ParamNameRegexp = regexp.MustCompile(`\$\{\s*[a-zA-Z_]+[a-zA-Z_0-9]*\s*\}`)
+	ParamNameParse  = func(sql string) string {
+		begin := strings.IndexByte(sql, '{')
+		end := strings.LastIndexByte(sql, '}')
+		return strings.TrimSpace(sql[begin+1 : end])
+	}
 )
-
-func parseParamName(sql string) string {
-	begin := strings.IndexByte(sql, '{')
-	end := strings.LastIndexByte(sql, '}')
-	return strings.TrimSpace(sql[begin+1 : end])
-}
 
 func (stmt *Stmt) prepare(ctx context.Context, rawsql string) error {
 	dialect := MustDialect(ctx)
 	idx := -1
-	sqlbs := ParamsRegexp.ReplaceAllFunc([]byte(rawsql), func(m []byte) []byte {
+	sqlbs := ParamNameRegexp.ReplaceAllFunc([]byte(rawsql), func(m []byte) []byte {
 		idx++
-		paramname := parseParamName(string(m))
+		paramname := ParamNameParse(string(m))
 		stmt.params = append(stmt.params, paramname)
 		stmt.lognames = append(stmt.lognames, fmt.Sprintf("arg: %s", paramname))
 		return []byte(dialect.ParamPlaceholder(idx))
@@ -61,11 +60,11 @@ func (stmt *Stmt) prepare(ctx context.Context, rawsql string) error {
 	_sql := strings.TrimSpace(string(sqlbs))
 	Logger().DebugContext(ctx, "Prepare Stmt", slog.String("sql", _sql))
 
-	// stdstmt, err := MustDB(ctx).PrepareContext(ctx, _sql)
-	// if err != nil {
-	// 	return err
-	// }
-	// stmt.Stmt = stdstmt
+	stdstmt, err := MustDB(ctx).PrepareContext(ctx, _sql)
+	if err != nil {
+		return err
+	}
+	stmt.Stmt = stdstmt
 
 	stmt.rawsql = rawsql
 	stmt.argspool = cube.NewTypedPoolWithReset(

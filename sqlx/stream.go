@@ -69,6 +69,10 @@ func Stream[T any](ctx context.Context, stmt *Stmt, rows *sql.Rows) iter.Seq2[*T
 	)
 }
 
+func (s *Stmt) Stream[T any](ctx context.Context, rows *sql.Rows) iter.Seq2[*T, error] {
+	return Stream[T](ctx, s, rows)
+}
+
 type MapOperator[T any, U any] struct {
 	stmt *Stmt
 	op   func(ctx context.Context, t *T) (U, error)
@@ -110,6 +114,10 @@ func NewMap[T any, U any](stmt *Stmt, operator func(ctx context.Context, t *T) (
 	}
 }
 
+func (s *Stmt) Map[T any, U any](operator func(ctx context.Context, t *T) (U, error)) *MapOperator[T, U] {
+	return NewMap(s, operator)
+}
+
 type ReduceOperator[T any, U any] struct {
 	stmt *Stmt
 	op   func(context.Context, U, *T) (U, error)
@@ -139,4 +147,8 @@ func NewReduce[T any, U any](stmt *Stmt, operator func(context.Context, U, *T) (
 		stmt: stmt,
 		op:   operator,
 	}
+}
+
+func (s *Stmt) Reduce[T any, U any](operator func(context.Context, U, *T) (U, error)) *ReduceOperator[T, U] {
+	return NewReduce(s, operator)
 }

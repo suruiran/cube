@@ -57,6 +57,10 @@ func Page[T any](ctx context.Context, stmt *Stmt, rows *sql.Rows, page []T) ([]T
 	)
 }
 
+func (s *Stmt) Page[T any](ctx context.Context, rows *sql.Rows, page []T) ([]T, bool, error) {
+	return Page(ctx, s, rows, page)
+}
+
 type _PageFn[T any] func(ctx context.Context, stmt *Stmt, rows *sql.Rows, page []T) ([]T, bool, error)
 
 func firstinternal[T any, A any](ctx context.Context, stmt *Stmt, page _PageFn[T], args A) (*T, error) {
@@ -79,6 +83,10 @@ func firstinternal[T any, A any](ctx context.Context, stmt *Stmt, page _PageFn[T
 
 func First[T any, A any](ctx context.Context, stmt *Stmt, args A) (*T, error) {
 	return firstinternal(ctx, stmt, Page[T], args)
+}
+
+func (s *Stmt) First[T any, A any](ctx context.Context, args A) (*T, error) {
+	return First[T](ctx, s, args)
 }
 
 func allinternal[T any, A any](ctx context.Context, stmt *Stmt, sizehint int, page _PageFn[T], args A) ([]T, error) {
@@ -107,9 +115,16 @@ func allinternal[T any, A any](ctx context.Context, stmt *Stmt, sizehint int, pa
 			break
 		}
 	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return lst[:cursor], nil
 }
 
 func All[T any, A any](ctx context.Context, stmt *Stmt, sizehint int, args A) ([]T, error) {
 	return allinternal(ctx, stmt, sizehint, Page[T], args)
+}
+
+func (s *Stmt) All[T any, A any](ctx context.Context, sizehint int, args A) ([]T, error) {
+	return All[T](ctx, s, sizehint, args)
 }

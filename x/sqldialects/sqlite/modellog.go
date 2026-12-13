@@ -89,7 +89,7 @@ func initModelLogs(ctx context.Context) error {
 }
 
 func (i *_Impl) queryAllModels(ctx context.Context) ([]_ModelLog, error) {
-	models, err := sqlx.All[_ModelLog, struct{}](ctx, queryAllModelStmt.Must(), 100, struct{}{})
+	models, err := sqlx.All[_ModelLog](ctx, queryAllModelStmt.Must(), 100, cube.Atom{})
 	if err != nil {
 		return nil, err
 	}
