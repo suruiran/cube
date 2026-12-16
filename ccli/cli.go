@@ -3,7 +3,9 @@ package ccli
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"regexp"
@@ -21,21 +23,11 @@ func NewCliReader() *CliReader {
 }
 
 func (cr *CliReader) readline() string {
-	buf := bytes.NewBuffer(nil)
-
-	for {
-		tmp, isprefix, err := cr.buf.ReadLine()
-		if err != nil {
-			panic(err)
-		}
-		buf.Write(tmp)
-		if isprefix {
-			continue
-		}
-		break
+	line, err := cr.buf.ReadString('\n')
+	if err != nil && (!errors.Is(err, io.EOF) || len(line) == 0) {
+		panic(err)
 	}
-
-	return strings.TrimSpace(buf.String())
+	return strings.TrimSpace(line)
 }
 
 func (cr *CliReader) read(typ string, name string) string {
@@ -63,17 +55,15 @@ func init() {
 	gum_avail = err == nil
 }
 
-func gumfilter(items []string) string {
-	args := []string{"filter"}
-	args = append(args, items...)
-	cmd := exec.Command("gum", args...)
-	cmd.Stdin = os.Stdin
+func gumfilter(items []string) (string, error) {
+	cmd := exec.Command("gum", "filter")
+	cmd.Stdin = strings.NewReader(strings.Join(items, "\n"))
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
-		return ""
+		return "", err
 	}
-	return strings.TrimSpace(string(out))
+	return strings.TrimSpace(string(out)), nil
 }
 
 func (cr *CliReader) StringWithOpts(name string, opts *ReadStringOpts) string {
@@ -82,7 +72,11 @@ func (cr *CliReader) StringWithOpts(name string, opts *ReadStringOpts) string {
 			return opts.Enums[0]
 		}
 		if gum_avail {
-			return gumfilter(opts.Enums)
+			s, err := gumfilter(opts.Enums)
+			if err != nil {
+				panic(err)
+			}
+			return s
 		}
 		slices.Sort(opts.Enums)
 		fmt.Println("\n Enums")
@@ -105,11 +99,11 @@ func (cr *CliReader) StringWithOpts(name string, opts *ReadStringOpts) string {
 	}
 
 	if opts.MaxLen != nil && len(txt) > *opts.MaxLen {
-		panic(fmt.Errorf("len > max(%d)", len(txt)))
+		panic(fmt.Errorf("len(%d) > max", len(txt)))
 	}
 
 	if opts.MinLen != nil && len(txt) < *opts.MinLen {
-		panic(fmt.Errorf("len < min(%d)", len(txt)))
+		panic(fmt.Errorf("len(%d) < min", len(txt)))
 	}
 
 	if len(opts.Enums) > 0 {
